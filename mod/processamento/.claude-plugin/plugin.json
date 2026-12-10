@@ -1,0 +1,6 @@
+{
+  "name": "processamento",
+  "version": "1.0.0",
+  "description": "Faixa acima do prompt com a carga do Mac e do PC e as tarefas rodando (Ponte, nuvem). /processamento liga e desliga.",
+  "types": "./types/index.d.ts"
+}
