@@ -606,9 +606,11 @@ def probe(arq):
             "audio": au["codec_name"] if au else None, "pix": v.get("pix_fmt", "")}
 
 
-def contar_quadros(arq):
-    out = _rodar([FP, "-v", "error", "-count_packets", "-select_streams", "v:0", "-show_entries",
-                  "stream=nb_read_packets", "-of", "csv=p=0", str(arq)], 600)
+def contar_quadros(arq, decodificar=False):
+    """Pacotes (rápido) ou quadros decodificados de fato (pega emenda com tempo errado, que os pacotes não mostram)."""
+    modo, campo = ("-count_frames", "nb_read_frames") if decodificar else ("-count_packets", "nb_read_packets")
+    out = _rodar([FP, "-v", "error", modo, "-select_streams", "v:0", "-show_entries",
+                  f"stream={campo}", "-of", "csv=p=0", str(arq)], 1800)
     return int(out.strip() or 0)
 
 
@@ -695,7 +697,8 @@ def cmd_divide(a):
         for s in segs:
             mp4 = trab / "out" / (s.stem + ".mp4")
             r = subprocess.run([FF, "-v", "error", "-y", "-i", str(trab / "out" / (s.stem + ext)), "-c", "copy",
-                                "-tag:v", "hvc1", str(mp4)], capture_output=True, text=True)
+                                "-tag:v", "hvc1", "-movflags", "+negative_cts_offsets", str(mp4)],
+                               capture_output=True, text=True)  # com B-frames, sem isto o tempo volta em cada emenda
             if r.returncode:
                 morrer("falhou ao preparar " + s.stem + ": " + r.stderr[-400:])
             partes.append(str(mp4))
@@ -710,7 +713,7 @@ def cmd_divide(a):
                            capture_output=True, text=True)
         if r.returncode:
             morrer("falhou ao juntar: " + r.stderr[-800:])
-    q_ent, q_sai = contar_quadros(ent), contar_quadros(saida)
+    q_ent, q_sai = contar_quadros(ent), contar_quadros(saida, decodificar=True)
     dec = subprocess.run([FF, "-v", "error", "-hwaccel", "videotoolbox", "-i", str(saida), "-f", "null", "-"],
                          capture_output=True, text=True)
     erros = [l for l in dec.stderr.splitlines() if l.strip()]
